@@ -65,6 +65,8 @@ const apiClient = new OsintApiClient({
 // Tool Definitions - Organized by Category
 // =============================================================================
 
+const BOUNDS_DESCRIPTION = 'Bounding box "minLng,minLat,maxLng,maxLat" (whole world when omitted), e.g. Ukraine "22,44,40.5,52.5"';
+
 const tools: Tool[] = [
   // ===========================================================================
   // MESSAGE TOOLS
@@ -348,17 +350,8 @@ const tools: Tool[] = [
       },
     },
   },
-  {
-    name: 'get_top_influencers',
-    description: 'Get top influencer profiles with interaction metrics.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        days: { type: 'number', description: 'Time window' },
-        limit: { type: 'number', description: 'Max results' },
-      },
-    },
-  },
+  // NOTE: get_top_influencers removed - endpoint doesn't exist in API
+  // Use get_top_forwarded for virality/influencer analysis instead
 
   // ===========================================================================
   // ENTITY TOOLS
@@ -555,12 +548,12 @@ const tools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        bounds: { type: 'string', description: 'Bounding box: minLng,minLat,maxLng,maxLat' },
-        zoom: { type: 'number', description: 'Map zoom level (affects clustering)' },
+        bounds: { type: 'string', description: BOUNDS_DESCRIPTION },
+        zoom: { type: 'number', description: 'Map zoom level (server-side clustering below 12)' },
         cluster: { type: 'boolean', description: 'Enable server-side clustering' },
-        cluster_grid_size: { type: 'number', description: 'Cluster grid size' },
-        days: { type: 'number', description: 'Time window' },
-        include_confidence: { type: 'boolean', description: 'Include confidence scores' },
+        days: { type: 'number', description: 'Time window in days' },
+        limit: { type: 'number', description: 'Max features' },
+        min_confidence: { type: 'number', description: 'Minimum geolocation confidence (0-1)' },
       },
     },
   },
@@ -570,9 +563,10 @@ const tools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        bounds: { type: 'string', description: 'Bounding box' },
-        tier_status: { type: 'string', enum: ['rumor', 'unconfirmed', 'confirmed', 'verified'] },
-        days: { type: 'number' },
+        bounds: { type: 'string', description: BOUNDS_DESCRIPTION },
+        tier: { type: 'string', enum: ['rumor', 'unconfirmed', 'confirmed', 'verified'] },
+        status: { type: 'string', description: 'Cluster status filter' },
+        limit: { type: 'number' },
       },
     },
   },
@@ -581,7 +575,11 @@ const tools: Tool[] = [
     description: 'Get confirmed events only for map display.',
     inputSchema: {
       type: 'object',
-      properties: { bounds: { type: 'string', description: 'Bounding box' } },
+      properties: {
+        bounds: { type: 'string', description: BOUNDS_DESCRIPTION },
+        tier: { type: 'string', enum: ['confirmed', 'verified'] },
+        limit: { type: 'number' },
+      },
     },
   },
   {
@@ -590,9 +588,9 @@ const tools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        zoom: { type: 'number' },
-        bounds: { type: 'string' },
-        grid_size: { type: 'number' },
+        bounds: { type: 'string', description: BOUNDS_DESCRIPTION },
+        grid_size: { type: 'number', description: 'Grid cell size in degrees' },
+        min_confidence: { type: 'number', description: 'Minimum geolocation confidence (0-1)' },
       },
     },
   },
@@ -807,8 +805,14 @@ const tools: Tool[] = [
   },
   {
     name: 'get_llm_model_health',
-    description: 'Check health of LLM models (Ollama availability).',
-    inputSchema: { type: 'object', properties: {} },
+    description: 'Check health of a specific LLM model (Ollama availability).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        model_id: { type: 'string', description: 'Model ID to check (e.g., qwen2.5:3b)' },
+      },
+      required: ['model_id'],
+    },
   },
 ];
 
@@ -947,11 +951,7 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
         days: args.days as number | undefined,
         limit: args.limit as number | undefined,
       });
-    case 'get_top_influencers':
-      return apiClient.getTopInfluencers({
-        days: args.days as number | undefined,
-        limit: args.limit as number | undefined,
-      });
+    // get_top_influencers removed - endpoint doesn't exist in API
 
     // Entities
     case 'search_entities':
@@ -1035,23 +1035,28 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
         bounds: args.bounds as string | undefined,
         zoom: args.zoom as number | undefined,
         cluster: args.cluster as boolean | undefined,
-        cluster_grid_size: args.cluster_grid_size as number | undefined,
         days: args.days as number | undefined,
-        include_confidence: args.include_confidence as boolean | undefined,
+        limit: args.limit as number | undefined,
+        min_confidence: args.min_confidence as number | undefined,
       });
     case 'get_map_clusters':
       return apiClient.getMapClusters({
         bounds: args.bounds as string | undefined,
-        tier_status: args.tier_status as string | undefined,
-        days: args.days as number | undefined,
+        tier: args.tier as string | undefined,
+        status: args.status as string | undefined,
+        limit: args.limit as number | undefined,
       });
     case 'get_map_events':
-      return apiClient.getMapEvents({ bounds: args.bounds as string | undefined });
+      return apiClient.getMapEvents({
+        bounds: args.bounds as string | undefined,
+        tier: args.tier as string | undefined,
+        limit: args.limit as number | undefined,
+      });
     case 'get_map_heatmap':
       return apiClient.getMapHeatmap({
-        zoom: args.zoom as number | undefined,
         bounds: args.bounds as string | undefined,
         grid_size: args.grid_size as number | undefined,
+        min_confidence: args.min_confidence as number | undefined,
       });
     case 'suggest_locations':
       return apiClient.suggestLocations({
@@ -1141,7 +1146,7 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
     case 'list_llm_models':
       return apiClient.listModels();
     case 'get_llm_model_health':
-      return apiClient.getModelHealth();
+      return apiClient.getModelHealth(args.model_id as string);
 
     default:
       throw new Error(`Unknown tool: ${name}`);
@@ -1153,7 +1158,7 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
 // =============================================================================
 
 const server = new Server(
-  { name: 'osint-mcp-server', version: '2.1.0' },
+  { name: 'osint-mcp-server', version: '2.2.0' },
   {
     capabilities: {
       tools: {},
@@ -1258,7 +1263,7 @@ async function main() {
     authMode = `Ory Kratos (${ORY_USER_EMAIL || ORY_USER_ID}, role: ${ORY_USER_ROLE})`;
   }
 
-  console.error('OSINT MCP Server v2.1.0 running');
+  console.error('OSINT MCP Server v2.2.0 running');
   console.error(`API URL: ${API_BASE_URL}`);
   console.error(`Auth: ${authMode}`);
   console.error(`Tools: ${tools.length} | Prompts: ${prompts.length} | Resources: ${resources.length}`);

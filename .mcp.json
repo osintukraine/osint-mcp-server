@@ -2,9 +2,9 @@
   "mcpServers": {
     "osint": {
       "command": "node",
-      "args": ["/home/rick/code/osintukraine/osint-mcp-server/dist/index.js"],
+      "args": ["/path/to/osint-mcp-server/dist/index.js"],
       "env": {
-        "OSINT_API_URL": "https://v2.osintukraine.com"
+        "OSINT_API_URL": "https://osintukraine.com"
       }
     }
   }

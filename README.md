@@ -48,7 +48,6 @@ This MCP server provides **65 tools** organized into 14 categories for comprehen
 | `get_engagement_timeline` | Virality tracking over time |
 | `get_message_comments` | Discussion thread from linked chat |
 | `get_top_forwarded` | Viral content leaderboard |
-| `get_top_influencers` | Top influencer profiles |
 
 ### Entity Tools (4 tools)
 | Tool | Description |

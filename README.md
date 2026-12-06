@@ -176,6 +176,24 @@ The MCP server uses the first available authentication method:
 2. **API Key** - `OSINT_API_KEY` - Programmatic API access
 3. **Ory Kratos** - `OSINT_ORY_USER_ID` - Ory identity headers
 
+### Admin tools
+
+The platform/system statistics tools (`get_platform_dashboard`, `get_worker_stats`, `get_system_status`, …) call
+admin endpoints and return 401 without credentials. Create an API key on the platform at **Profile → API keys**
+(`/profile/api-keys`) from an admin account, with the `read` and `admin` scopes, and set it as `OSINT_API_KEY`.
+
+### Smoke test
+
+`scripts/smoke-test.mjs` calls every tool, reads every resource and renders every prompt through the built server,
+with real ids discovered from the API, and exits non-zero on any failure:
+
+```bash
+npm run build
+OSINT_API_URL=http://api:8000 OSINT_API_KEY=ak_... node scripts/smoke-test.mjs
+```
+
+Run it against an API you may call freely (inside the platform network), not repeatedly against the public site.
+
 ### Claude Code Configuration
 
 Add a `.mcp.json` file to your project root:

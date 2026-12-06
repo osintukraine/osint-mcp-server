@@ -276,12 +276,8 @@ export class OsintApiClient {
     return this.get('/api/social-graph/virality/top-forwarded', params);
   }
 
-  async getTopInfluencers(params?: {
-    days?: number;
-    limit?: number;
-  }) {
-    return this.get('/api/social-graph/influencers', params);
-  }
+  // NOTE: getTopInfluencers removed - endpoint doesn't exist in API
+  // Use getTopForwarded() for virality/influencer analysis instead
 
   // =============================================================================
   // ENTITIES
@@ -387,7 +383,7 @@ export class OsintApiClient {
     days?: number;
     limit?: number;
   }) {
-    return this.get('/api/analytics/channels/activity', params);
+    return this.get('/api/analytics/channels', params);
   }
 
   async getHeatmap(params?: {
@@ -411,38 +407,51 @@ export class OsintApiClient {
   // MAP / GEOLOCATION
   // =============================================================================
 
+  // The map API takes a required bounding box as south/west/north/east; the tools keep one
+  // "minLng,minLat,maxLng,maxLat" string (the whole world when omitted).
+  private bbox<T extends { bounds?: string }>(params: T = {} as T) {
+    const { bounds, ...rest } = params;
+    const [west, south, east, north] = (bounds || '-180,-90,180,90').split(',').map(Number);
+    if ([west, south, east, north].some((n) => !Number.isFinite(n))) {
+      throw new Error(`bounds must be "minLng,minLat,maxLng,maxLat", got "${bounds}"`);
+    }
+    return { south, west, north, east, ...rest };
+  }
+
   async getMapMessages(params?: {
     bounds?: string;
     zoom?: number;
     cluster?: boolean;
-    cluster_grid_size?: number;
     days?: number;
-    include_confidence?: boolean;
+    limit?: number;
+    min_confidence?: number;
   }) {
-    return this.get('/api/map/messages', params);
+    return this.get('/api/map/messages', this.bbox(params));
   }
 
   async getMapClusters(params?: {
     bounds?: string;
-    zoom?: number;
-    tier_status?: string;
-    days?: number;
+    tier?: string;
+    status?: string;
+    limit?: number;
   }) {
-    return this.get('/api/map/clusters', params);
+    return this.get('/api/map/clusters', this.bbox(params));
   }
 
   async getMapEvents(params?: {
     bounds?: string;
+    tier?: string;
+    limit?: number;
   }) {
-    return this.get('/api/map/events', params);
+    return this.get('/api/map/events', this.bbox(params));
   }
 
   async getMapHeatmap(params?: {
-    zoom?: number;
     bounds?: string;
     grid_size?: number;
+    min_confidence?: number;
   }) {
-    return this.get('/api/map/heatmap', params);
+    return this.get('/api/map/heatmap', this.bbox(params));
   }
 
   async suggestLocations(params: {
@@ -478,11 +487,11 @@ export class OsintApiClient {
   // =============================================================================
 
   async validateMessage(messageId: number) {
-    return this.get(`/api/validation/messages/${messageId}`);
+    return this.get(`/api/messages/${messageId}/validation`);
   }
 
   async getCorrelations(messageId: number) {
-    return this.get(`/api/validation/messages/${messageId}/correlations`);
+    return this.get(`/api/stream/correlations/${messageId}`);
   }
 
   // =============================================================================
@@ -595,7 +604,7 @@ export class OsintApiClient {
   }
 
   async getSystemStatus() {
-    return this.get('/api/system/status');
+    return this.get('/api/system/health');
   }
 
   async getMetricsOverview() {
@@ -619,10 +628,10 @@ export class OsintApiClient {
   // =============================================================================
 
   async listModels() {
-    return this.get('/api/models');
+    return this.get('/api/models/registry');
   }
 
-  async getModelHealth() {
-    return this.get('/api/models/health');
+  async getModelHealth(modelId: string) {
+    return this.get(`/api/models/health/${modelId}`);
   }
 }

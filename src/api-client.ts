@@ -157,15 +157,20 @@ export class OsintApiClient {
     channel_id?: number;
     importance_level?: string;
     days?: number;
+    date_from?: string;
+    date_to?: string;
   }) {
-    return this.get('/api/semantic/search', params);
+    // The API calls it `threshold`. Unknown query parameters are dropped without an error, so a wrong name
+    // looks like it works. days/date_from/date_to need the API from platform PR #875 on.
+    const { similarity_threshold, ...rest } = params;
+    return this.get('/api/semantic/search', { ...rest, threshold: similarity_threshold });
   }
 
   async findSimilarMessages(messageId: number, params?: {
     similarity_threshold?: number;
     limit?: number;
   }) {
-    return this.get(`/api/semantic/similar/${messageId}`, params);
+    return this.get(`/api/semantic/similar/${messageId}`, { limit: params?.limit, threshold: params?.similarity_threshold });
   }
 
   async getTags(params?: {
@@ -252,10 +257,10 @@ export class OsintApiClient {
 
   async getInfluenceNetwork(params?: {
     min_forwards?: number;
-    days?: number;
     limit?: number;
   }) {
-    return this.get('/api/social-graph/influence-network', params);
+    // The route has no time window; its minimum is called min_forward_count
+    return this.get('/api/social-graph/influence-network', { limit: params?.limit, min_forward_count: params?.min_forwards });
   }
 
   async getEngagementTimeline(messageId: number) {
@@ -273,7 +278,7 @@ export class OsintApiClient {
     days?: number;
     limit?: number;
   }) {
-    return this.get('/api/social-graph/virality/top-forwarded', params);
+    return this.get('/api/social-graph/virality/top-forwarded', { limit: params?.limit, time_range_days: params?.days });
   }
 
   // NOTE: getTopInfluencers removed - endpoint doesn't exist in API
@@ -366,7 +371,6 @@ export class OsintApiClient {
 
   async getTopicDistribution(params?: {
     days?: number;
-    limit?: number;
   }) {
     // API uses unified /distributions endpoint with metrics param
     return this.get('/api/analytics/distributions', { ...params, metrics: 'topics' });
@@ -513,10 +517,11 @@ export class OsintApiClient {
   async getMediaGallery(params?: {
     channel_id?: number;
     media_type?: string;
-    date_from?: string;
-    date_to?: string;
-    limit?: number;
-    offset?: number;
+    days?: number;
+    importance_level?: string;
+    topic?: string;
+    page?: number;
+    page_size?: number;
   }) {
     return this.get('/api/media/gallery', params);
   }

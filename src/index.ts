@@ -157,11 +157,13 @@ const tools: Tool[] = [
       type: 'object',
       properties: {
         query: { type: 'string', description: 'Natural language query' },
-        similarity_threshold: { type: 'number', description: 'Min similarity (0-1, default: 0.7)' },
-        limit: { type: 'number', description: 'Max results (default: 10)' },
+        similarity_threshold: { type: 'number', description: 'Min similarity (0-1, default: 0.6; 0.5 = unrelated)' },
+        limit: { type: 'number', description: 'Max results (default: 20)' },
         channel_id: { type: 'number', description: 'Limit to specific channel' },
         importance_level: { type: 'string', enum: ['high', 'medium', 'low'] },
-        days: { type: 'number', description: 'Limit to last N days' },
+        days: { type: 'number', description: 'Limit to last N days (wins over date_from/date_to)' },
+        date_from: { type: 'string', description: 'Posted on or after (YYYY-MM-DD)' },
+        date_to: { type: 'string', description: 'Posted on or before (YYYY-MM-DD)' },
       },
       required: ['query'],
     },
@@ -312,7 +314,6 @@ const tools: Tool[] = [
       type: 'object',
       properties: {
         min_forwards: { type: 'number', description: 'Minimum forwards for edge' },
-        days: { type: 'number', description: 'Time window in days' },
         limit: { type: 'number', description: 'Max nodes' },
       },
     },
@@ -491,7 +492,6 @@ const tools: Tool[] = [
       type: 'object',
       properties: {
         days: { type: 'number' },
-        limit: { type: 'number' },
       },
     },
   },
@@ -670,10 +670,11 @@ const tools: Tool[] = [
       properties: {
         channel_id: { type: 'number' },
         media_type: { type: 'string', enum: ['photo', 'video', 'document'] },
-        date_from: { type: 'string' },
-        date_to: { type: 'string' },
-        limit: { type: 'number' },
-        offset: { type: 'number' },
+        days: { type: 'number', description: 'Last N days' },
+        importance_level: { type: 'string', enum: ['high', 'medium', 'low'] },
+        topic: { type: 'string' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        page_size: { type: 'number', description: 'Results per page' },
       },
     },
   },
@@ -864,6 +865,8 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
     // Semantic Search
     case 'semantic_search':
       return apiClient.semanticSearch({
+        date_from: args.date_from as string | undefined,
+        date_to: args.date_to as string | undefined,
         q: args.query as string,
         similarity_threshold: args.similarity_threshold as number | undefined,
         limit: args.limit as number | undefined,
@@ -936,7 +939,6 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
     case 'get_influence_network':
       return apiClient.getInfluenceNetwork({
         min_forwards: args.min_forwards as number | undefined,
-        days: args.days as number | undefined,
         limit: args.limit as number | undefined,
       });
     case 'get_engagement_timeline':
@@ -1010,7 +1012,6 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
     case 'get_topic_distribution':
       return apiClient.getTopicDistribution({
         days: args.days as number | undefined,
-        limit: args.limit as number | undefined,
       });
     case 'get_language_distribution':
       return apiClient.getLanguageDistribution({ days: args.days as number | undefined });
@@ -1090,10 +1091,11 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
       return apiClient.getMediaGallery({
         channel_id: args.channel_id as number | undefined,
         media_type: args.media_type as string | undefined,
-        date_from: args.date_from as string | undefined,
-        date_to: args.date_to as string | undefined,
-        limit: args.limit as number | undefined,
-        offset: args.offset as number | undefined,
+        days: args.days as number | undefined,
+        importance_level: args.importance_level as string | undefined,
+        topic: args.topic as string | undefined,
+        page: args.page as number | undefined,
+        page_size: args.page_size as number | undefined,
       });
 
     // Admin Stats

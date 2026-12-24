@@ -403,8 +403,8 @@ export class OsintApiClient {
     return this.get('/api/analytics/entities', params);
   }
 
-  async getMediaAnalytics() {
-    return this.get('/api/analytics/media');
+  async getMediaAnalytics(params?: { days?: number }) {
+    return this.get('/api/analytics/media', params);
   }
 
   // =============================================================================
@@ -632,8 +632,14 @@ export class OsintApiClient {
   // MODELS (LLM Configuration)
   // =============================================================================
 
+  // served = what answers today (gateway aliases); registry = the Ollama models, used only in Ollama mode.
+  // /api/models/served exists from platform PR #880 on: null before it is deployed.
   async listModels() {
-    return this.get('/api/models/registry');
+    const [served, registry] = await Promise.all([
+      this.get('/api/models/served').catch(() => null),
+      this.get('/api/models/registry'),
+    ]);
+    return { served, registry };
   }
 
   async getModelHealth(modelId: string) {

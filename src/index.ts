@@ -536,7 +536,7 @@ const tools: Tool[] = [
   {
     name: 'get_media_analytics',
     description: 'Get media archival statistics with deduplication metrics.',
-    inputSchema: { type: 'object', properties: {} },
+    inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Last N days (1-365, default: 30)' } } },
   },
 
   // ===========================================================================
@@ -771,7 +771,7 @@ const tools: Tool[] = [
   },
   {
     name: 'get_hardware_config',
-    description: 'Get hardware auto-detection: CPU cores, RAM, GPU, tier (laptop/server/gpu variants), LLM model config.',
+    description: 'Admin key required. Host hardware (CPU, RAM, GPU, tier), the LLM provider and the models the gateway serves; the tier model applies only in Ollama mode.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -781,36 +781,36 @@ const tools: Tool[] = [
   },
   {
     name: 'get_metrics_overview',
-    description: 'Get platform KPIs overview.',
+    description: 'Admin key required. Platform KPIs overview (queues, database connections, service counts).',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'get_metrics_llm',
-    description: 'Get LLM/Ollama performance metrics.',
+    description: 'Admin key required. LLM request rate, latency and success rate.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'get_metrics_pipeline',
-    description: 'Get real-time pipeline status metrics.',
+    description: 'Real-time pipeline stages and totals. Per-worker detail and database connections only with an admin key.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'get_metrics_services',
-    description: 'Get per-service health metrics.',
+    description: 'Per-service health. Connection counts and memory only with an admin key.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'list_llm_models',
-    description: 'List configured LLM models (6 runtime-switchable models).',
+    description: 'Admin key required. served: the models answering today, per gateway alias, with the services calling them. registry: the Ollama models (Ollama mode only).',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'get_llm_model_health',
-    description: 'Check health of a specific LLM model (Ollama availability).',
+    description: 'Admin key required. How a model answered in the last 15 minutes (requests, failures, average response time; healthy/degraded/down/idle), from real calls.',
     inputSchema: {
       type: 'object',
       properties: {
-        model_id: { type: 'string', description: 'Model ID to check (e.g., qwen2.5:3b)' },
+        model_id: { type: 'string', description: 'Gateway alias (e.g., osint-batch), the model behind one (from list_llm_models), or an Ollama registry id' },
       },
       required: ['model_id'],
     },
@@ -1028,7 +1028,7 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
         limit: args.limit as number | undefined,
       });
     case 'get_media_analytics':
-      return apiClient.getMediaAnalytics();
+      return apiClient.getMediaAnalytics({ days: args.days as number | undefined });
 
     // Map / Geolocation
     case 'get_map_messages':

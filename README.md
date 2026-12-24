@@ -126,14 +126,14 @@ This MCP server provides **65 tools** organized into 14 categories for comprehen
 | Tool | Description |
 |------|-------------|
 | `get_system_health` | Basic API health check |
-| `get_hardware_config` | Hardware tier detection (laptop/server/GPU) |
+| `get_hardware_config` | Host hardware, LLM provider and served models (admin key) |
 | `get_system_status` | Detailed system status |
-| `get_metrics_overview` | Platform KPIs |
-| `get_metrics_llm` | Ollama/LLM performance |
-| `get_metrics_pipeline` | Real-time pipeline status |
-| `get_metrics_services` | Per-service health |
-| `list_llm_models` | Available LLM models (6 runtime-switchable) |
-| `get_llm_model_health` | LLM availability check |
+| `get_metrics_overview` | Platform KPIs (admin key) |
+| `get_metrics_llm` | LLM performance (admin key) |
+| `get_metrics_pipeline` | Real-time pipeline status (per-worker detail with an admin key) |
+| `get_metrics_services` | Per-service health (connections and memory with an admin key) |
+| `list_llm_models` | Models served by the gateway, and the Ollama registry (admin key) |
+| `get_llm_model_health` | How a model answered in the last 15 minutes (admin key) |
 
 ## Installation
 
@@ -179,7 +179,9 @@ The MCP server uses the first available authentication method:
 ### Admin tools
 
 The platform/system statistics tools (`get_platform_dashboard`, `get_worker_stats`, `get_system_status`, …) call
-admin endpoints and return 401 without credentials. Create an API key on the platform at **Profile → API keys**
+admin endpoints and return 401 without credentials. Since platform PR #880 the same holds for `get_hardware_config`,
+`get_metrics_overview`, `get_metrics_llm`, `list_llm_models` and `get_llm_model_health`; channel answers no longer carry
+`discovery_status`, and a discovery folder reads `Discover` or `Rec` without its suffix. Create an API key on the platform at **Profile → API keys**
 (`/profile/api-keys`) from an admin account, with the `read` and `admin` scopes, and set it as `OSINT_API_KEY`.
 
 ### Smoke test
